@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
 // Pattern is a compiled glob.
@@ -126,8 +127,9 @@ func compileRaw(pattern string) (*regexp.Regexp, error) {
 			sb.WriteString("[" + class + "]")
 			i = j + 1
 		default:
-			sb.WriteString(regexp.QuoteMeta(string(c)))
-			i++
+			r, size := utf8.DecodeRuneInString(pattern[i:])
+			sb.WriteString(regexp.QuoteMeta(string(r)))
+			i += size
 		}
 	}
 	sb.WriteString("$")
