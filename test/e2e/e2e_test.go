@@ -438,3 +438,29 @@ func TestE2ECommitGraphStatuses(t *testing.T) {
 		t.Errorf("expected 2 self code lines in shallow clone, got %+v", rep.Total)
 	}
 }
+
+func TestE2EUnicodePathGlobs(t *testing.T) {
+	repo := t.TempDir()
+	gitRun(t, repo, nil, "init")
+	const accented = "src/café.c"
+	const other = "src/cafe.c"
+	writeFile(t, repo, accented, []byte("int a;\n"))
+	writeFile(t, repo, other, []byte("int b;\n"))
+	commitAll(t, repo, "Alice", "alice@example.com", "add both files")
+
+	for _, tc := range []struct{ flag, want string }{{"--include", accented}, {"--exclude", other}} {
+		t.Run(tc.flag, func(t *testing.T) {
+			out, stderr, code := runGbc(t, nil, "--repo", repo, "--no-config", "--author", "alice@example.com", tc.flag, "**/café.*", "--by-file", "--json")
+			if code != 0 {
+				t.Fatalf("gbc exited %d: %s", code, stderr)
+			}
+			var rep report.Report
+			if err := json.Unmarshal([]byte(out), &rep); err != nil {
+				t.Fatal(err)
+			}
+			if len(rep.Files) != 1 || rep.Files[0].Path != tc.want {
+				t.Errorf("got files %+v, want only %s", rep.Files, tc.want)
+			}
+		})
+	}
+}
